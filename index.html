@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>二项分布泊松近似模拟实验</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {font-family:SimHei,Microsoft Yahei;padding:20px;max-width:1100px;margin:0 auto;}
+        .panel{background:#f7f7f7;padding:16px;border-radius:8px;margin-bottom:15px;}
+        .param-item{margin:10px 0;}
+        input[type="range"]{width:320px;}
+        span{margin:0 10px;font-weight:bold;color:#2563eb}
+        canvas{background:#fff;padding:10px;border-radius:6px}
+        h3{margin-top:0;color:#333}
+    </style>
+</head>
+<body>
+    <h3>AI模拟实验：二项分布向泊松分布逼近 B(n,p) → P(λ), λ=np</h3>
+    <div class="panel">
+        <div class="param-item">
+            试验次数 n：<input type="range" id="nSlider" min="10" max="500" value="100" step="10">
+            <span id="nVal">100</span>
+        </div>
+        <div class="param-item">
+            单次概率 p：<input type="range" id="pSlider" min="0.01" max="0.3" value="0.08" step="0.01">
+            <span id="pVal">0.08</span>
+        </div>
+        <div class="param-item">
+            λ = n·p = <span id="lambdaVal">8.00</span>
+        </div>
+        <p>说明：保持λ近似不变，增大n、减小p，二项分布柱状图逐步贴合泊松分布曲线</p>
+    </div>
+    <canvas id="distChart" width="1050" height="500"></canvas>
+
+    <script>
+        const ctx = document.getElementById('distChart').getContext('2d');
+        let chart;
+
+        // 组合数 C(n,k)
+        function comb(n,k){
+            if(k<0||k>n) return 0;
+            let res=1;
+            for(let i=1;i<=k;i++) res = res*(n-k+i)/i;
+            return res;
+        }
+        // 二项分布概率
+        function binomialPMF(n,p,k){
+            return comb(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k);
+        }
+        // 泊松分布概率
+        function poissonPMF(lam,k){
+            let powL = Math.pow(lam,k);
+            let fact=1;
+            for(let i=2;i<=k;i++) fact*=i;
+            return powL*Math.exp(-lam)/fact;
+        }
+
+        function render(){
+            const n = Number(document.getElementById('nSlider').value);
+            const p = Number(document.getElementById('pSlider').value);
+            const lam = n*p;
+            document.getElementById('nVal').textContent = n;
+            document.getElementById('pVal').textContent = p.toFixed(2);
+            document.getElementById('lambdaVal').textContent = lam.toFixed(2);
+
+            const maxK = Math.min(n, Math.ceil(lam+4*Math.sqrt(lam)));
+            const labels = [];
+            const binData = [];
+            const poiData = [];
+            for(let k=0;k<=maxK;k++){
+                labels.push(k);
+                binData.push(binomialPMF(n,p,k));
+                poiData.push(poissonPMF(lam,k));
+            }
+
+            if(chart) chart.destroy();
+            chart = new Chart(ctx,{
+                type:'bar',
+                data:{
+                    labels:labels,
+                    datasets:[
+                        {
+                            label:"二项分布 B(n,p)",
+                            data:binData,
+                            backgroundColor:"rgba(54,162,235,0.6)",
+                            barPercentage:0.6
+                        },
+                        {
+                            label:"泊松分布 P(λ)",
+                            data:poiData,
+                            type:"line",
+                            borderColor:"#e53e3e",
+                            borderWidth:2.5,
+                            pointRadius:3,
+                            fill:false
+                        }
+                    ]
+                },
+                options:{
+                    responsive:true,
+                    plugins:{
+                        title:{display:true,text:"二项分布与泊松分布拟合对比"},
+                        tooltip:{mode:"index",intersect:false}
+                    },
+                    scales:{
+                        x:{title:{display:true,text:"k(成功次数)"}},
+                        y:{title:{display:true,text:"概率 P(X=k)"}}
+                    }
+                }
+            })
+        }
+
+        document.getElementById('nSlider').addEventListener('input',render);
+        document.getElementById('pSlider').addEventListener('input',render);
+        render();
+    </script>
+</body>
+</html>
